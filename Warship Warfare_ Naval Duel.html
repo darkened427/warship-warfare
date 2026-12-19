@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Warship Warfare: Naval Duel</title>
+<meta name="claude:search" content="A turn-based 1v1 naval duel game with a Docks screen where you view your warship and pick free equipment (guns, torpedoes, armor, crew) before battle. Choose Salvo, Torpedo, Brace or Damage Control against an AI on Easy, Normal or Hard. Dark mobile-friendly tactics game with win streaks, like a simple Battleship or fleet-customizer game." />
+<style>
+:root{--bg:#0b1320;--panel:#132033;--border:#253b59;--text:#e6eef8;--muted:#8fa6c2;--track:#08101c;--btn:#1d3557;--hull:#38bdf8;--low:#ef4444;--morale:#f59e0b;--ok:#10b981;--warn:#fde047}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#e8eff7;--panel:#fff;--border:#b9c8da;--text:#0f2036;--muted:#51677f;--track:#dbe5f0;--btn:#dbeafe}}
+:root[data-theme="dark"]{--bg:#0b1320}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;justify-content:center;min-height:100dvh}
+.app{width:100%;max-width:460px;display:flex;flex-direction:column;gap:9px}
+.scr{display:flex;flex-direction:column;gap:9px}
+header,.card,.strip{background:var(--panel);border:1px solid var(--border);border-radius:10px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px}
+h1{font-size:16px;margin:0;letter-spacing:.5px}
+.hr{display:flex;gap:6px;align-items:center}
+.badge{font-size:12px;color:var(--hull);font-weight:700;background:rgba(56,189,248,.14);padding:4px 8px;border-radius:6px}
+.mini{padding:4px 8px;font-size:14px;border-radius:6px}
+.strip{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;font-size:12px;color:var(--muted);gap:6px}
+.strip b{color:var(--text)}
+.seg{display:flex;gap:4px}
+.seg button{padding:5px 8px;font-size:11px;border-radius:6px}
+.seg button.on{background:var(--hull);color:#04121f;border-color:var(--hull)}
+.card{padding:12px;position:relative;overflow:hidden}
+.card.hit{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.card.flash::after{content:"";position:absolute;inset:0;background:rgba(239,68,68,.22);animation:fl .4s forwards;pointer-events:none}
+@keyframes fl{to{opacity:0}}
+.head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:6px}
+.name{font-weight:700;font-size:15px}
+.chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(143,166,194,.2);color:var(--muted)}
+.chip.brace{background:rgba(16,185,129,.2);color:var(--ok)}
+.chip.fire{background:rgba(239,68,68,.22);color:#f87171}
+.chip.torp{background:rgba(253,224,71,.2);color:var(--warn)}
+.chip.ctr{background:rgba(56,189,248,.2);color:var(--hull)}
+.bar{margin-bottom:8px}.bar:last-child{margin-bottom:0}
+.bl{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.track{height:12px;background:var(--track);border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+.fill{height:100%;transition:width .3s ease,background-color .3s}
+.float{position:absolute;right:16px;top:10px;font-weight:800;font-size:20px;animation:up 1s forwards;pointer-events:none}
+@keyframes up{to{transform:translateY(-22px);opacity:0}}
+.log{min-height:150px;max-height:230px;overflow-y:auto;background:var(--track);border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;line-height:1.45}
+.le{margin-bottom:5px;padding-bottom:4px;border-bottom:1px solid rgba(37,59,89,.4)}
+.t-turn{color:var(--muted);font-size:11px;font-weight:700}.t-hit{color:#38a8e0}.t-ehit{color:#e5604f}.t-miss{color:var(--muted);font-style:italic}.t-ok{color:var(--ok)}.t-warn{color:#d4a017;font-weight:700}.t-end{color:#d4a017;font-weight:800}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{appearance:none;border:1px solid #2e507d;border-radius:10px;padding:13px 8px;font-size:13px;font-weight:700;color:var(--text);background:var(--btn);cursor:pointer;touch-action:manipulation;font-family:inherit}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.b-salvo{border-color:#38bdf8}.b-torp{border-color:#fde047}.b-brace{border-color:#10b981}.b-rep{border-color:#f59e0b}
+.sub{display:block;font-size:10px;font-weight:500;color:var(--muted);margin-top:3px}
+.endbar{display:none;gap:8px}.endbar button{flex:1}
+.go{background:#0ea5e9;border-color:#38bdf8;color:#04121f}
+.hint{text-align:center;font-size:11px;color:var(--muted)}
+/* Docks */
+#svgBox svg{width:100%;height:auto;display:block;border-radius:8px;background:linear-gradient(#17304d,#0d2036)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.st{background:var(--track);border:1px solid var(--border);border-radius:8px;padding:6px 8px;font-size:11px;color:var(--muted)}
+.st b{display:block;font-size:13px;color:var(--text)}
+.slot{margin-bottom:12px}.slot:last-child{margin-bottom:0}
+.slot-t{font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;letter-spacing:.4px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.opt{padding:8px 4px;font-size:12px;border-radius:8px}
+.opt.on{background:var(--hull);border-color:var(--hull);color:#04121f}
+.opt.on .sub{color:#04324d}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>WARSHIP WARFARE</h1>
+    <div class="hr"><span class="badge" id="turn">DOCKS</span><button class="mini" id="dockBtn" aria-label="Go to docks">⚓</button><button class="mini" id="snd" aria-label="Toggle sound">🔊</button></div>
+  </header>
+  <div class="strip">
+    <span>Streak <b id="sStreak">0</b> · Best <b id="sBest">0</b> · <b id="sW">0</b>W <b id="sL">0</b>L</span>
+    <div class="seg" id="diff">
+      <button data-d="easy">Easy</button><button data-d="normal" class="on">Normal</button><button data-d="hard">Hard</button>
+    </div>
+  </div>
+
+  <div class="scr" id="docks">
+    <section class="card">
+      <div class="head"><span class="name">⚓ THE DOCKS: HMS Vanguard</span><span class="chip ctr">Equipment is free</span></div>
+      <div id="svgBox"></div>
+      <div class="stats" id="dStats"></div>
+    </section>
+    <section class="card" id="slots"></section>
+    <button class="go" id="sail">SET SAIL</button>
+    <div class="hint">Every part has a trade-off. ★ gear adds Power: each ★ beyond the first costs -3% hit on all shots (Firing Penalty). The enemy follows the same rule. Higher difficulties give the enemy more custom gear.</div>
+  </div>
+
+  <div class="scr" id="battle" hidden>
+    <section class="card" id="eCard" aria-label="Enemy warship">
+      <div class="head"><span class="name">IJN Ironclad</span><span class="chips" id="eChips"></span></div>
+      <div class="bar"><div class="bl"><span>Hull</span><span id="eHT"></span></div><div class="track" role="progressbar" aria-label="Enemy hull"><div class="fill" id="eHB"></div></div></div>
+      <div class="bar"><div class="bl"><span>Morale (hit <span id="eAcc"></span>)</span><span id="eMT"></span></div><div class="track" role="progressbar" aria-label="Enemy morale"><div class="fill" id="eMB" style="background:var(--morale)"></div></div></div>
+    </section>
+
+    <section class="log" id="log" aria-live="polite"></section>
+
+    <section class="card" id="pCard" aria-label="Your warship">
+      <div class="head"><span class="name">HMS Vanguard (You)</span><span class="chips" id="pChips"></span></div>
+      <div class="bar"><div class="bl"><span>Hull</span><span id="pHT"></span></div><div class="track" role="progressbar" aria-label="Your hull"><div class="fill" id="pHB"></div></div></div>
+      <div class="bar"><div class="bl"><span>Morale (hit <span id="pAcc"></span>)</span><span id="pMT"></span></div><div class="track" role="progressbar" aria-label="Your morale"><div class="fill" id="pMB" style="background:var(--morale)"></div></div></div>
+    </section>
+
+    <section class="actions" id="bar">
+      <button class="b-salvo" data-a="salvo">SALVO<span class="sub">Reliable damage</span></button>
+      <button class="b-torp" data-a="torp" id="bTorp">TORPEDO<span class="sub" id="tSub"></span></button>
+      <button class="b-brace" data-a="brace">BRACE<span class="sub">-50% dmg, +12 morale, counter</span></button>
+      <button class="b-rep" data-a="repair" id="bRep">DMG CTRL<span class="sub" id="rSub"></span></button>
+    </section>
+    <div class="endbar" id="endbar"><button class="go" id="reset">NEW ENGAGEMENT</button><button id="toDocks">BACK TO DOCKS</button></div>
+    <div class="hint">Both ships act each turn in random order. Sink the enemy or break its morale. Mutual kills are a draw.</div>
+  </div>
+</main>
+
+<script>
+/* BALANCE CHANGELOG (old -> new), so test results can be compared by build
+ v1.4 vs v1.3:
+  Heavy guns: +25% dmg, -6 hit -> +20% dmg, -10 hit (still 1 star)
+  Rapid-Fire: -20% dmg, +6 hit -> -15% dmg, +6 hit, +12% crit chance (24% total)
+  Crit chance is now a per-ship stat (CFG.crit + ship crit); Hard AI estimates account for it
+  Not changed yet (queued): hit-chance displays, morale, Hard AI gap
+ v1.3 vs v1.2:
+  Counter-fire bonus: +40% -> +30% (CFG.ctr); now expires after 1 turn (was: lasted until used)
+  Hard AI lethal check: crit worst case (36) at full weight -> normal max at full weight, crit-only kill at 12% weight
+  Normal AI: old heuristics (45% brace vs loaded torpedo) -> lite EV AI (no history, no lethal check, noise 9 vs Hard 3)
+  Morale: hit floor 40 -> 25; below 40 morale -0.3 hit per point (Disciplined: -0.15); Disciplined desc adds steady aim
+ v1.2 vs v1.1: hit cap 95 -> 99; Homing -15%/+10 hit -> -10%/+12; torpedo miss % in log; Firing Penalty (3% per star after the first); Hard AI = EV model
+ v1.1: Docks + equipment slots
+*/
+const BUILD="1.4";
+const CFG={salvo:[16,24],torp:[34,44],torpAcc:70,heal:18,cd:3,fire:4,fireTurns:3,crit:0.12,regen:3,ctr:1.3,
+  diff:{easy:{acc:-10,ai:0,gear:0},normal:{acc:0,ai:1,gear:2},hard:{acc:5,ai:2,gear:4}}};
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const dn=(v,d)=>Math.max(0,v-d);
+const alive=s=>s.hull>0&&s.morale>0;
+let S,busy=false,diff="normal",muted=false,actx=null,stats={streak:0,best:0,w:0,l:0};
+
+/* ---------- Equipment (free for now; add a cost field later) ---------- */
+const SLOTS=[["guns","Main Guns"],["torp","Torpedo Tubes"],["armor","Armor"],["crew","Crew"]];
+const MULT=new Set(["gunMul","torpMul","moraleTaken"]);
+const GEAR={
+  guns:[{id:"std",n:"Standard",d:"Balanced",m:{}},
+        {id:"rapid",n:"Rapid-Fire",d:"-15% dmg, +6 hit, +12% crit",m:{gunMul:.85,gunAcc:6,crit:.12}},
+        {id:"heavy",n:"Heavy",d:"+20% dmg, -10 hit",p:1,m:{gunMul:1.2,gunAcc:-10}}],
+  torp:[{id:"std",n:"Standard",d:"Balanced",m:{}},
+        {id:"long",n:"Long-Lance",d:"+20% dmg, -8 hit",p:1,m:{torpMul:1.2,torpAcc:-8}},
+        {id:"homing",n:"Homing",d:"-10% dmg, +12 hit",m:{torpMul:.9,torpAcc:12}}],
+  armor:[{id:"std",n:"Standard",d:"Balanced",m:{}},
+        {id:"plated",n:"Plated",d:"+15 hull, -5 hit",p:1,m:{maxHull:15,gunAcc:-5,torpAcc:-5}},
+        {id:"light",n:"Light Hull",d:"-10 hull, +8 evade",m:{maxHull:-10,evade:8}}],
+  crew:[{id:"std",n:"Standard",d:"Balanced",m:{}},
+        {id:"drill",n:"Disciplined",d:"-25% morale loss, -4 repair, steady aim",m:{moraleTaken:.75,heal:-4,grit:1}},
+        {id:"eng",n:"Engineers",d:"+8 repair, +1 cooldown",p:1,m:{heal:8,cdAdd:1}}]
+};
+const STD={guns:"std",torp:"std",armor:"std",crew:"std"};
+let lo={...STD};
+try{const r=JSON.parse(localStorage.getItem("ww_loadout")||"null");if(r)SLOTS.forEach(([k])=>{if(GEAR[k].some(g=>g.id===r[k]))lo[k]=r[k]})}catch(e){}
+function saveLo(){try{localStorage.setItem("ww_loadout",JSON.stringify(lo))}catch(e){}}
+const gearOf=(k,l)=>GEAR[k].find(g=>g.id===l[k])||GEAR[k][0];
+function mods(l){
+  const m={maxHull:100,gunMul:1,gunAcc:0,torpMul:1,torpAcc:0,evade:0,moraleTaken:1,heal:CFG.heal,cdAdd:0,grit:0,crit:0};
+  let pw=0;
+  SLOTS.forEach(([k])=>{const g=gearOf(k,l);pw+=g.p||0;for(const key in g.m)m[key]=MULT.has(key)?m[key]*g.m[key]:m[key]+g.m[key]});
+  // Firing Penalty: each Power star (★) beyond the first costs 3% hit on ALL shots
+  m.pen=Math.max(0,pw-1)*3;m.gunAcc-=m.pen;m.torpAcc-=m.pen;
+  return m;
+}
+function enemyLo(){
+  const l={...STD},keys=SLOTS.map(s=>s[0]).sort(()=>Math.random()-.5);
+  keys.slice(0,CFG.diff[diff].gear).forEach(k=>{l[k]=GEAR[k][rnd(0,2)].id});
+  return l;
+}
+function fitText(l){const a=SLOTS.filter(([k])=>l[k]!=="std").map(([k])=>gearOf(k,l).n+" "+(k==="torp"?"torpedoes":k));return a.length?a.join(", "):"Standard fit"}
+
+/* ---------- Stats / audio ---------- */
+try{const r=localStorage.getItem("ww_stats");if(r)stats=Object.assign(stats,JSON.parse(r))}catch(e){}
+function saveStats(){try{localStorage.setItem("ww_stats",JSON.stringify(stats))}catch(e){}}
+function showStats(){$("sStreak").textContent=stats.streak;$("sBest").textContent=stats.best;$("sW").textContent=stats.w;$("sL").textContent=stats.l}
+function tone(f,d,t="square",v=.05){
+  if(muted)return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    if(actx.state==="suspended")actx.resume();
+    const o=actx.createOscillator(),g=actx.createGain();o.type=t;o.frequency.value=f;g.gain.value=v;
+    o.connect(g);g.connect(actx.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+d);o.stop(actx.currentTime+d);
+  }catch(e){}
+}
+const sfx={hit:()=>{tone(140,.2,"sawtooth",.08)},miss:()=>tone(300,.12,"sine",.03),torp:()=>{tone(90,.4,"sawtooth",.1)},ok:()=>tone(520,.12,"triangle"),win:()=>{tone(520,.15);setTimeout(()=>tone(780,.25),150)},lose:()=>{tone(200,.3,"sawtooth");setTimeout(()=>tone(120,.5,"sawtooth"),200)}};
+
+/* ---------- Docks UI ---------- */
+function shipSVG(l){
+  const a=l.armor,hc=a==="plated"?"#33485f":a==="light"?"#6a8bab":"#4b6a8a";
+  const gun=(x,dir)=>{
+    const t=l.guns,bar=(bx,by,len,h)=>`<rect x="${dir>0?x+bx:x-bx-len}" y="${by}" width="${len}" height="${h}" fill="#cbd5e1"/>`;
+    if(t==="rapid")return `<rect x="${x-14}" y="58" width="12" height="8" rx="2" fill="#6b86a3"/><rect x="${x+2}" y="58" width="12" height="8" rx="2" fill="#6b86a3"/>`+bar(10,60,12,2)+bar(-6,60,12,2);
+    if(t==="heavy")return `<rect x="${x-13}" y="54" width="26" height="12" rx="3" fill="#6b86a3"/>`+bar(10,57,34,5);
+    return `<rect x="${x-10}" y="56" width="20" height="10" rx="3" fill="#6b86a3"/>`+bar(8,59,24,3);
+  };
+  const tl={std:[22,4],long:[32,5],homing:[20,4]}[l.torp],ty=[68,74];
+  const tubes=ty.map(y=>`<rect x="108" y="${y}" width="${tl[0]}" height="${tl[1]}" rx="2" fill="#cbd5e1"/>`+(l.torp==="homing"?`<circle cx="${108+tl[0]}" cy="${y+tl[1]/2}" r="3" fill="#ef4444"/>`:"")).join("");
+  const crew=l.crew==="drill"?'<line x1="149" y1="30" x2="149" y2="8" stroke="#cbd5e1" stroke-width="2"/><polygon points="149,8 172,14 149,20" fill="#fde047"/>':l.crew==="eng"?'<line x1="149" y1="30" x2="149" y2="10" stroke="#cbd5e1" stroke-width="2"/><rect x="138" y="50" width="12" height="12" fill="#ef4444"/><rect x="143" y="52" width="2" height="8" fill="#fff"/><rect x="140" y="55" width="8" height="2" fill="#fff"/>':'<line x1="149" y1="30" x2="149" y2="10" stroke="#cbd5e1" stroke-width="2"/>';
+  return `<svg viewBox="0 0 300 120" role="img" aria-label="Your ship"><path d="M0 98Q15 92 30 98T60 98T90 98T120 98T150 98T180 98T210 98T240 98T270 98T300 98V120H0Z" fill="#0e3a5c" opacity=".85"/>
+<path d="M20 66H268L284 66L256 96H48Z" fill="${hc}" stroke="${a==="plated"?"#0f1a28":"#2c4560"}" stroke-width="${a==="plated"?4:2}"/>
+${a==="plated"?'<rect x="58" y="76" width="192" height="9" fill="#1f2f42"/>':""}
+<rect x="104" y="34" width="12" height="14" fill="#2b3b50"/><rect x="118" y="44" width="62" height="22" fill="#5f7f9f"/><rect x="134" y="30" width="30" height="14" fill="#6f90b0"/>${crew}
+${gun(218,1)}${gun(76,-1)}${tubes}</svg>`;
+}
+function drawDocks(){
+  $("svgBox").innerHTML=shipSVG(lo);
+  const m=mods(lo);
+  const cells=[["Hull",m.maxHull],["Salvo dmg",Math.round(16*m.gunMul)+"-"+Math.round(24*m.gunMul)],["Salvo hit",clamp(92+m.gunAcc,40,99)+"%"],
+    ["Torpedo dmg",Math.round(34*m.torpMul)+"-"+Math.round(44*m.torpMul)],["Torpedo hit",clamp(70+m.torpAcc,40,95)+"%"],["Evasion",m.evade?"+"+m.evade+"%":"0%"],
+    ["Repair","+"+m.heal+" / CD "+(CFG.cd+m.cdAdd)],["Morale loss",Math.round(m.moraleTaken*100)+"%"],["Firing Penalty",m.pen?"-"+m.pen+"% hit":"None"]];
+  $("dStats").innerHTML=cells.map(c=>`<div class="st">${c[0]}<b>${c[1]}</b></div>`).join("");
+  $("slots").innerHTML=SLOTS.map(([k,t])=>`<div class="slot"><div class="slot-t">${t.toUpperCase()}</div><div class="opts">`+
+    GEAR[k].map(g=>`<button class="opt${lo[k]===g.id?" on":""}" data-s="${k}" data-i="${g.id}" aria-pressed="${lo[k]===g.id}">${g.n}<span class="sub">${g.d}${g.p?" ★":""}</span></button>`).join("")+`</div></div>`).join("");
+}
+function showDocks(){busy=false;if(S)S.over=true;$("battle").hidden=true;$("docks").hidden=false;$("turn").textContent="DOCKS";drawDocks()}
+
+/* ---------- Battle ---------- */
+function ship(name,m){return{name,...m,hull:m.maxHull,morale:100,brace:false,counter:false,loaded:false,cd:0,fire:0}}
+const acc=(s,b=0)=>clamp(Math.round(45+s.morale*.47+b+(s.morale<40?(s.morale-40)*(s.grit?.15:.3):0)),25,99);
+const snap=()=>({p:{...S.p},e:{...S.e}});
+
+function init(){
+  const el=enemyLo();
+  S={turn:1,p:ship("HMS Vanguard",mods(lo)),e:ship("IJN Ironclad",mods(el)),over:false,hist:[],eLast:""};
+  $("docks").hidden=true;$("battle").hidden=false;
+  $("log").innerHTML="";$("bar").style.display="grid";$("endbar").style.display="none";busy=false;
+  addLog("Engagement started. Build v"+BUILD+". Difficulty: "+diff.toUpperCase()+".","t-ok");
+  addLog("Your fit: "+fitText(lo)+".","t-ok");
+  addLog("Enemy fit: "+fitText(el)+".","t-warn");
+  draw(snap());buttons();
+}
+function addLog(t,c=""){const d=document.createElement("div");d.className="le "+c;d.innerHTML=t;$("log").appendChild(d);$("log").scrollTop=$("log").scrollHeight}
+
+function chips(s){
+  let h="";
+  if(s.hull<=0)return '<span class="chip fire">SUNK</span>';
+  if(s.morale<=0)return '<span class="chip fire">BROKEN</span>';
+  if(s.brace)h+='<span class="chip brace">BRACING</span>';
+  if(s.counter)h+='<span class="chip ctr">COUNTER +30% (SALVO)</span>';
+  if(s.loaded)h+='<span class="chip torp">TORPEDO LOADED</span>';
+  if(s.fire>0)h+='<span class="chip fire">🔥 '+s.fire+'</span>';
+  return h||'<span class="chip">READY</span>';
+}
+function drawUnit(s,k){
+  const hb=$(k+"HB"),pct=s.hull/s.maxHull*100;hb.style.width=pct+"%";hb.style.background=pct<=30?"var(--low)":"var(--hull)";
+  $(k+"HT").textContent=s.hull+" / "+s.maxHull;$(k+"MB").style.width=s.morale+"%";$(k+"MT").textContent=s.morale+" / 100";
+  $(k+"Acc").textContent=acc(s,(k==="e"?CFG.diff[diff].acc:0)+s.gunAcc)+"%";$(k+"Chips").innerHTML=chips(s);
+  hb.parentElement.setAttribute("aria-valuenow",s.hull);$(k+"MB").parentElement.setAttribute("aria-valuenow",s.morale);
+}
+function draw(sn){drawUnit(sn.e,"e");drawUnit(sn.p,"p");$("turn").textContent="TURN "+S.turn}
+function buttons(){
+  const p=S.p,off=busy||S.over;
+  document.querySelectorAll("#bar button").forEach(b=>b.disabled=off);
+  $("tSub").textContent=p.loaded?"FIRE! Big dmg, sets fire":"Load now, fire next turn";
+  $("bTorp").firstChild.nodeValue=p.loaded?"FIRE TORPEDO":"LOAD TORPEDO";
+  $("rSub").textContent=p.cd>0?"Cooldown: "+p.cd:"+"+p.heal+" hull, douses fire";
+  if(p.cd>0||p.hull>=p.maxHull)$("bRep").disabled=true;
+}
+function fx(who,text,color,hit){
+  const c=$(who==="p"?"pCard":"eCard");
+  if(text){const f=document.createElement("div");f.className="float";f.style.color=color;f.textContent=text;c.appendChild(f);setTimeout(()=>f.remove(),1000)}
+  if(hit){c.classList.remove("hit","flash");void c.offsetWidth;c.classList.add("hit","flash")}
+}
+
+function resolve(a,t,act,isP,steps){
+  if(!alive(a)||!alive(t))return;
+  const hc=isP?"t-hit":"t-ehit",db=isP?0:CFG.diff[diff].acc,N="<strong>"+a.name+"</strong>";
+  const tw=isP?"e":"p",aw=isP?"p":"e";
+  const push=(t_,c,f,snd)=>steps.push({t:t_,c,snap:snap(),f,snd});
+  if(act==="brace"){
+    a.brace=true;a.counter=true;a.cNew=true;a.morale=clamp(a.morale+12,0,100);
+    return push(N+" braces for impact! (+12 morale, counter-fire ready)","t-ok",{w:aw,txt:"+12 M",col:"#f59e0b"},"ok");
+  }
+  if(act==="repair"){
+    const b=a.hull;a.hull=clamp(a.hull+a.heal,0,a.maxHull);a.cd=CFG.cd+1+a.cdAdd;
+    const extinguished=a.fire>0;a.fire=0;
+    return push(N+" runs damage control (+"+(a.hull-b)+" hull"+(extinguished?", fires out":"")+").","t-ok",{w:aw,txt:"+"+(a.hull-b),col:"#10b981"},"ok");
+  }
+  if(act==="torp"&&!a.loaded){
+    a.loaded=true;
+    return push(N+" is loading torpedo tubes..."+(isP?"":" <b>Torpedo incoming next turn!</b>"),isP?"t-ok":"t-warn",null,"ok");
+  }
+  let hitChance,dmg,mdmg,crit=false;
+  if(act==="torp"){
+    a.loaded=false;
+    a.counter=false;
+    hitChance=clamp(CFG.torpAcc+db+a.torpAcc+(a.morale-100)*.2-t.evade,40,95);
+    if(rnd(1,100)>hitChance)return push(N+" fires a torpedo... it passes harmlessly astern! ("+Math.round(hitChance)+"%)","t-miss",null,"miss");
+    dmg=Math.round(rnd(...CFG.torp)*a.torpMul);if(t.brace)dmg=Math.round(dmg*.75);
+    mdmg=Math.round(15*t.moraleTaken);t.hull=dn(t.hull,dmg);t.morale=dn(t.morale,mdmg);t.fire=CFG.fireTurns;
+    return push(N+" torpedo strikes "+t.name+"! <strong>-"+dmg+" hull</strong>, -"+mdmg+" morale, flooding fires.",hc,{w:tw,txt:"-"+dmg,col:"#ef4444",hit:1},"torp");
+  }
+  hitChance=clamp(acc(a,db+a.gunAcc)-t.evade,25,99);
+  if(rnd(1,100)>hitChance)return push(N+" fires a salvo... wide miss! ("+hitChance+"%)","t-miss",null,"miss");
+  dmg=Math.round(rnd(...CFG.salvo)*(0.8+a.morale/500)*a.gunMul);mdmg=rnd(8,13);
+  let tag="";
+  if(a.counter){dmg=Math.round(dmg*CFG.ctr);a.counter=false;tag=" Counter-fire!"}
+  if(Math.random()<CFG.crit+a.crit){dmg=Math.round(dmg*1.5);crit=true;t.fire=Math.max(t.fire,CFG.fireTurns);tag+=" CRITICAL, fire started!"}
+  if(t.brace){dmg=Math.round(dmg*.5);mdmg=Math.round(mdmg*.5);tag+=" (braced)"}
+  mdmg=Math.round(mdmg*t.moraleTaken);
+  t.hull=dn(t.hull,dmg);t.morale=dn(t.morale,mdmg);
+  push(N+" hits "+t.name+": <strong>-"+dmg+" hull</strong>, -"+mdmg+" morale."+tag,hc,{w:tw,txt:(crit?"CRIT -":"-")+dmg,col:crit?"#fde047":"#ef4444",hit:1},"hit");
+}
+
+/* Hard AI: predicts the player's next move (from board state + their recent habits),
+   scores each option by expected damage dealt minus risk-weighted damage taken,
+   and treats lethal threats and low hull as reasons to defend. */
+function smartAI(canRep,lite){
+  const e=S.e,p=S.p,db=CFG.diff[diff].acc,hp=e.hull/e.maxHull,risk=1+(1-hp);
+  const sHit=(a,t,d)=>clamp(acc(a,d+a.gunAcc)-t.evade,25,99)/100;
+  const tHit=(a,t,d)=>clamp(CFG.torpAcc+d+a.torpAcc+(a.morale-100)*.2-t.evade,40,95)/100;
+  const exS=(a,t,tb,d)=>20*(.8+a.morale/500)*a.gunMul*(a.counter?CFG.ctr:1)*(1+.5*(CFG.crit+a.crit))*sHit(a,t,d)*(tb?.5:1);
+  const exT=(a,t,tb,d)=>(39*a.torpMul*(tb?.75:1)+9)*tHit(a,t,d);
+  const w={salvo:.5,torp:.15,brace:.15,repair:0};
+  if(p.loaded){w.torp=.65;w.salvo=.2;w.brace=.1}
+  if(p.cd===0&&p.hull<p.maxHull*.55)w.repair=.3;
+  if(p.counter)w.salvo+=.15;
+  if(e.loaded)w.brace+=.1;
+  if(!lite)S.hist.slice(-6).forEach(a=>{w[a]+=.06});
+  const tot=Object.values(w).reduce((a,b)=>a+b,0);
+  const opts=["salvo","torp","brace"];if(canRep)opts.push("repair");
+  const heal=Math.min(e.heal,e.maxHull-e.hull);
+  let best="salvo",bu=-1e9;
+  for(const x of opts){
+    let u=0;
+    for(const y in w){
+      const pr=w[y]/tot;if(!pr)continue;
+      const pb=y==="brace",eb=x==="brace";let v=0;
+      if(x==="salvo")v+=exS(e,p,pb,db);
+      if(x==="torp")v+=e.loaded?exT(e,p,pb,db):exT(e,p,false,db)*.55;
+      if(x==="brace")v+=3+5*sHit(e,p,db);
+      if(x==="repair")v+=heal*(hp<.5?1.2:.6)+(e.fire>0?8:0);
+      let inc=0;
+      if(y==="salvo")inc=exS(p,e,eb,0);
+      if(y==="torp"&&p.loaded)inc=exT(p,e,eb,0);
+      v-=inc*risk;
+      const after=e.hull+(x==="repair"?heal:0);
+      const worst=y==="torp"&&p.loaded?44*p.torpMul*(eb?.75:1):y==="salvo"?24*p.gunMul*(p.counter?CFG.ctr:1)*(eb?.5:1):0;
+      if(!lite&&worst>0){const h=y==="torp"?tHit(p,e,0):sHit(p,e,0);if(worst>=after)v-=25*h;else if(y==="salvo"&&worst*1.5>=after)v-=25*h*(CFG.crit+p.crit)}
+      u+=pr*v;
+    }
+    if(x==="brace"&&S.eLast==="brace")u-=6; // bracing repeatedly is a weak habit
+    u+=Math.random()*(lite?9:3);
+    if(u>bu){bu=u;best=x}
+  }
+  return best;
+}
+function enemyAI(){
+  const e=S.e,p=S.p,lvl=CFG.diff[diff].ai,r=Math.random();
+  const canRep=e.cd===0&&e.hull<e.maxHull;
+  if(lvl>=1)return smartAI(canRep,lvl===1);
+  if(e.loaded&&(lvl===0?r<.6:r<.85))return"torp";
+  if(lvl===0){
+    if(canRep&&e.hull<45&&r<.3)return"repair";
+    if(r<.15)return"brace";if(r<.3)return"torp";return"salvo";
+  }
+  if(canRep&&e.hull<=35&&r<(lvl===2?.75:.55))return"repair";
+  if(p.loaded&&r<(lvl===2?.7:.45))return"brace";
+  if(lvl===2){
+    if(p.hull<=26&&!e.loaded)return"salvo";
+    if(p.counter&&r<.4)return"brace";
+    if(e.fire>0&&canRep&&e.hull<55&&r<.5)return"repair";
+  }
+  if(e.morale<=40&&r<.5)return"brace";
+  if(!e.loaded&&Math.random()<(lvl===2?.28:.2))return"torp";
+  return Math.random()<.12?"brace":"salvo";
+}
+
+function play(pa){
+  if(busy||S.over)return;
+  const p=S.p,e=S.e,steps=[];
+  if(pa==="repair"&&(p.cd>0||p.hull>=p.maxHull))return;
+  busy=true;buttons();
+  const ea=enemyAI();S.hist.push(pa);S.eLast=ea;
+  p.brace=false;e.brace=false;
+  steps.push({t:'<span class="t-turn">TURN '+S.turn+'</span>',c:"",snap:snap()});
+
+  if(pa==="brace")resolve(p,e,"brace",true,steps);
+  if(ea==="brace")resolve(e,p,"brace",false,steps);
+
+  const rest=[];
+  if(pa!=="brace")rest.push([p,e,pa,true]);
+  if(ea!=="brace")rest.push([e,p,ea,false]);
+  if(Math.random()<.5)rest.reverse();
+  for(const [actor,target,act,isP] of rest){
+    if(!alive(actor)||!alive(target))break;
+    resolve(actor,target,act,isP,steps);
+  }
+
+  [[p,"p","t-ehit"],[e,"e","t-hit"]].forEach(([s,w,c])=>{
+    if(alive(s)&&s.fire>0){
+      s.hull=dn(s.hull,CFG.fire);
+      s.fire--;
+      steps.push({t:"🔥 Fires burn aboard <strong>"+s.name+"</strong> (-"+CFG.fire+" hull).",c,snap:snap(),f:{w,txt:"-"+CFG.fire,col:"#f97316"}});
+    }
+  });
+
+  const pDead=!alive(p),eDead=!alive(e);
+
+  [p,e].forEach(s=>{
+    if(alive(s))s.morale=clamp(s.morale+CFG.regen,0,100);
+    if(s.counter&&!s.cNew)s.counter=false;s.cNew=false; // counter-fire lasts the brace turn + 1 more
+    if(s.cd>0)s.cd--;
+  });
+
+  steps.push({t:"",c:"",snap:snap(),skipLog:true,d:250});
+  const game=S;
+  let i=0;
+  (function next(){
+    if(S!==game||game.over&&$("battle").hidden)return; // left for the docks mid-turn
+    if(i>=steps.length)return finish(pDead,eDead);
+    const s=steps[i++];
+    if(s.t)addLog(s.t,s.c);
+    draw(s.snap);
+    if(s.f){fx(s.f.w,s.f.txt,s.f.col,s.f.hit)}
+    if(s.snd&&sfx[s.snd])sfx[s.snd]();
+    setTimeout(next,s.d||620);
+  })();
+}
+
+function finish(pDead,eDead){
+  if(pDead||eDead){
+    S.over=true;let msg,cls="t-end";
+    if(pDead&&eDead){msg="DRAW. Both ships went down together.";stats.streak=0}
+    else if(eDead){msg=S.e.hull<=0?"VICTORY! Enemy warship sunk.":"VICTORY! Enemy crew surrendered.";stats.w++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);sfx.win()}
+    else{msg=S.p.hull<=0?"DEFEAT. Your vessel was sunk.":"DEFEAT. Crew morale collapsed.";stats.l++;stats.streak=0;sfx.lose()}
+    addLog(msg,cls);saveStats();showStats();
+    $("bar").style.display="none";$("endbar").style.display="flex";
+  }else{S.turn++;draw(snap())}
+  busy=false;buttons();
+}
+
+/* ---------- Wiring ---------- */
+document.querySelectorAll("#bar button").forEach(b=>b.addEventListener("click",()=>play(b.dataset.a)));
+$("reset").addEventListener("click",init);
+$("toDocks").addEventListener("click",showDocks);
+$("dockBtn").addEventListener("click",()=>{if(!busy)showDocks()});
+$("sail").addEventListener("click",()=>{saveLo();init()});
+$("slots").addEventListener("click",ev=>{
+  const b=ev.target.closest("button[data-s]");if(!b)return;
+  lo[b.dataset.s]=b.dataset.i;saveLo();drawDocks();
+});
+$("snd").addEventListener("click",()=>{muted=!muted;$("snd").textContent=muted?"🔇":"🔊"});
+document.querySelectorAll("#diff button").forEach(b=>b.addEventListener("click",()=>{
+  if(busy)return;diff=b.dataset.d;
+  document.querySelectorAll("#diff button").forEach(x=>x.classList.toggle("on",x===b));
+  if($("battle").hidden)drawDocks();else init();
+}));
+showStats();showDocks();
+</script>
+</body>
+</html>
