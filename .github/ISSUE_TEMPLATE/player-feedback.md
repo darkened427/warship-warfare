@@ -6,6 +6,8 @@ title: "[Feedback] "
 labels: ""
 assignees: ""
 
+---
+
 Warship Warfare — Player Feedback Report
 
 Feedback Type
@@ -48,10 +50,6 @@ Describe the issue, suggestion, or gameplay experience.
 Steps to Reproduce
 
 If reporting a bug, explain how it happened.
-
-1. 
-2. 
-3. 
 
 Battle Log / Evidence
 
