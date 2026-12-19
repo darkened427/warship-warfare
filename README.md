@@ -104,3 +104,13 @@ Current Development Version: v1.4
 ---
 
 Thank you for taking part in Warship Warfare: Naval Duel. Fair winds and following seas! ⚓
+
+---
+
+🎮 Play Online
+
+Play Warship Warfare: Naval Duel directly in your browser!
+
+"Launch Warship Warfare" (https://darkened427.github.io/warship-warfare/)
+
+No installation required.
